@@ -57,6 +57,8 @@ Info("issuer                ", discovery.GetProperty("issuer").GetString()!);
 Info("authorization_endpoint", authorizeEndpoint);
 Info("token_endpoint        ", tokenEndpoint);
 
+Pause();
+
 
 // -----------------------------------------------------------------------------------
 // Step 2: Create the one time values this login will use
@@ -85,6 +87,8 @@ Info("code_challenge        ", codeChallenge);
 Info("state                 ", state);
 Info("nonce                 ", nonce);
 
+Pause();
+
 
 // -----------------------------------------------------------------------------------
 // Step 3: Start listening for the redirect, before opening the browser
@@ -97,6 +101,8 @@ Step(3, "Starting the local listener");
 await using var listener = await LoopbackListener.StartAsync(Settings.RedirectUri);
 
 Info("listening on          ", Settings.RedirectUri);
+
+Pause();
 
 
 // -----------------------------------------------------------------------------------
@@ -170,6 +176,9 @@ if (string.IsNullOrEmpty(authorizationCode))
 }
 
 Info("authorization code    ", authorizationCode);
+Info("state check           ", "ok, the response belongs to the request we sent");
+
+Pause();
 
 
 // -----------------------------------------------------------------------------------
@@ -216,15 +225,15 @@ var idToken = GetOptionalString(tokens, "id_token");
 var refreshToken = GetOptionalString(tokens, "refresh_token");
 
 Console.WriteLine();
-Console.WriteLine("The raw token response:");
-Console.WriteLine(PrettyJson(tokenJson));
+Console.WriteLine("The token response (the tokens themselves are shortened here, each one is shown in full below):");
+Console.WriteLine(ShortenTokens(tokens));
+
+Pause();
 
 // The tokens as they arrived, and then the same tokens decoded. A JWT is not
 // encrypted: anything holding one can read it. The signature is what makes it
 // trustworthy, and validating that signature is the receiving API's job, not ours.
 PrintToken("ID TOKEN", idToken, "Proof that the user signed in. It is what creates the local session.");
-PrintToken("ACCESS TOKEN", accessToken, "Sent to APIs. It says what this client may do on the user's behalf.");
-PrintToken("REFRESH TOKEN", refreshToken, "Used to get a new access token once the current one expires.");
 
 // The nonce check. We put a random value into the authentication request, and the
 // authorization server copied it into the ID token. If it does not come back
@@ -232,10 +241,16 @@ PrintToken("REFRESH TOKEN", refreshToken, "Used to get a new access token once t
 if (idToken is not null && ReadJwtPayload(idToken).TryGetProperty("nonce", out var returnedNonce))
 {
     Console.WriteLine();
-    Info("nonce check           ", returnedNonce.GetString() == nonce
+    Info("nonce check", returnedNonce.GetString() == nonce
         ? "ok, the ID token belongs to this request"
         : "FAILED, the ID token does not belong to this request");
 }
+
+Pause();
+PrintToken("ACCESS TOKEN", accessToken, "Sent to APIs. It says what this client may do on the user's behalf.");
+Pause();
+PrintToken("REFRESH TOKEN", refreshToken, "Used to get a new access token once the current one expires.");
+Pause();
 
 
 // -----------------------------------------------------------------------------------
@@ -346,6 +361,25 @@ static JsonElement ReadJwtPayload(string jwt) =>
 static string? GetOptionalString(JsonElement element, string name) =>
     element.TryGetProperty(name, out var value) ? value.GetString() : null;
 
+// The token response with the long token values cut down, so that the rest of the
+// response (expires_in, token_type, scope) is easy to see on screen.
+static string ShortenTokens(JsonElement response)
+{
+    var shortened = new Dictionary<string, JsonElement>();
+
+    foreach (var property in response.EnumerateObject())
+    {
+        var value = property.Value;
+
+        if (property.Name.EndsWith("_token") && value.GetString() is { Length: > 20 } token)
+            value = JsonSerializer.SerializeToElement($"{token[..20]}...");
+
+        shortened[property.Name] = value;
+    }
+
+    return JsonSerializer.Serialize(shortened, new JsonSerializerOptions { WriteIndented = true });
+}
+
 static string PrettyJson(string json)
 {
     try
@@ -379,6 +413,26 @@ static void Step(int number, string text)
 }
 
 static void Info(string label, string value) => Console.WriteLine($"  {label} : {value}");
+
+// Stops between the steps, so that a live demo can talk about one thing at a time.
+// The prompt removes itself once a key is pressed, leaving only the step output.
+// When input is redirected there is no keyboard to wait for, so it just carries on.
+static void Pause()
+{
+    if (Console.IsInputRedirected)
+        return;
+
+    const string prompt = "  Press any key to continue...";
+
+    Console.WriteLine();
+    Console.ForegroundColor = ConsoleColor.DarkGray;
+    Console.Write(prompt);
+    Console.ResetColor();
+
+    Console.ReadKey(intercept: true);
+
+    Console.Write("\r" + new string(' ', prompt.Length) + "\r");
+}
 
 static void Fail(string message)
 {
