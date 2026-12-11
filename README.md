@@ -1,5 +1,5 @@
 # Getting Started: OpenID Connect
-This repository contains starter files and complete sample solutions for the [Getting Started: OpenID Connect](https://dometrain.com/) course on [Dometrain](https://dometrain.com/). 
+This repository contains starter files and complete sample solutions for the [Getting Started: OpenID Connect](https://dometrain.com/course/getting-started-openid-connect/) course on [Dometrain](https://dometrain.com/). 
 The course covers how to integrate OpenID Connect into your applications, including authentication flows, tokens, and real-world 
 implementation patterns.
 
